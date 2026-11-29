@@ -83,7 +83,7 @@ function M.fullPopup(command, keepFocus)
 end
 
 local function shellPopup()
-    M.fullPopup("SKIP_XOLMIS=1 zsh")
+    M.fullPopup("zsh")
 end
 
 -- Pick a project, switch to its tmux window, and run tide's view there, as

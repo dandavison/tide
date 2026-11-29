@@ -110,7 +110,7 @@ def summon(view: str, store_key: str, path: str, session: str, fresh: bool) -> s
         _tmux("select-window", "-t", existing)
         return existing
 
-    launch = f"SKIP_XOLMIS=1 zsh -ic {shlex.quote(VIEWS[view])}"
+    launch = f"zsh -ic {shlex.quote(VIEWS[view])}"
     window = _tmux(
         "new-window",
         "-t",
