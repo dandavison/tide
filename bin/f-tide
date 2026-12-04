@@ -10,8 +10,9 @@
 #
 # In the project picker, instead of Enter, ctrl-y copies the project's directory
 # to the clipboard and alt-y picks a file in the project and copies its absolute
-# path; neither switches project. These work only for projects wormhole is
-# tracking, since wormhole does not report the path of any other repo.
+# path. Neither switches project, and f-tide then exits with status 3. These work
+# only for projects wormhole is tracking, since wormhole does not report the path
+# of any other repo.
 
 view="$1"
 
@@ -33,8 +34,8 @@ main() {
         } < <(projects | fzf --expect ctrl-y,alt-y --header "enter: $view, ctrl-y: copy dir, alt-y: copy file path")
         [ -n "$project" ] || exit 1
         case "$key" in
-        ctrl-y) copy_path "$project" dir; return ;;
-        alt-y) copy_path "$project" file; return ;;
+        ctrl-y) copy_path "$project" dir && exit 3 ;;
+        alt-y) copy_path "$project" file && exit 3 ;;
         esac
     fi
     # Switch project via wormhole first so that the project's window, not the

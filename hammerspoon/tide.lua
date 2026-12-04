@@ -47,7 +47,9 @@ end
 -- tmux display-popup, focusing alacritty first if needed. When the popup is
 -- dismissed, focus returns to the previously frontmost app, unless focus has
 -- been switched or keepFocus is set (for popups whose action leaves you
--- somewhere in tmux). onSuccess runs if the popup's command exits 0.
+-- somewhere in tmux). onSuccess runs if the popup's command exits 0. Exit
+-- status 3 means the command did its work without leaving you in tmux (f-tide
+-- copying a path), so focus returns even if keepFocus is set.
 function M.popup(args, keepFocus, onSuccess)
     local prev = hs.application.frontmostApplication()
     M.focusAlacritty()
@@ -57,7 +59,7 @@ function M.popup(args, keepFocus, onSuccess)
             return
         end
         local front = hs.application.frontmostApplication()
-        if not keepFocus
+        if (exitCode == 3 or not keepFocus)
             and prev
             and prev:bundleID() ~= "org.alacritty"
             and prev:isRunning()
