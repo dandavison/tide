@@ -8,9 +8,10 @@
 # all projects, and opens the chosen one in the editor in its project's files view.
 # Files not under a project wormhole is tracking are not offered.
 #
-# `f-tide copy-path` instead picks a project wormhole is tracking and copies its
-# directory to the clipboard, without switching to it. Tab instead of Enter goes
-# on to pick a file in the project and copies the file's absolute path.
+# In the project picker, instead of Enter, ctrl-y copies the project's directory
+# to the clipboard and alt-y picks a file in the project and copies its absolute
+# path; neither switches project. These work only for projects wormhole is
+# tracking, since wormhole does not report the path of any other repo.
 
 view="$1"
 
@@ -18,18 +19,23 @@ RECENT_FILES="$HOME/.config/micro/recent-files"
 
 main() {
     local project window options=(--fresh)
-    if [ "$view" = copy-path ]; then
-        copy_path
-        return
-    elif [ "$view" = recent ]; then
+    if [ "$view" = recent ]; then
         local file
         IFS=$'\t' read -r project _ file < <(recent_files | fzf --no-sort --delimiter '\t' --with-nth 1,2)
         [ -n "$file" ] || exit 1
         view=files
         options=(--open "$file")
     else
-        project="$(projects | fzf)"
+        local key
+        {
+            read -r key
+            read -r project
+        } < <(projects | fzf --expect ctrl-y,alt-y --header "enter: $view, ctrl-y: copy dir, alt-y: copy file path")
         [ -n "$project" ] || exit 1
+        case "$key" in
+        ctrl-y) copy_path "$project" dir; return ;;
+        alt-y) copy_path "$project" file; return ;;
+        esac
     fi
     # Switch project via wormhole first so that the project's window, not the
     # window the popup was opened from, is tmux's last window when the view
@@ -40,22 +46,20 @@ main() {
         "$HOME/.local/bin/tide $(tmux_shell_words "${options[@]}") $view '#{window_name}' '#{@project}' '#{@view}' '#{pane_current_path}' '#{session_name}'"
 }
 
-# Copy a project's directory, or with Tab a file in it, to the clipboard, with
-# no trailing newline.
+# Copy a project's directory (what=dir), or a file in it picked with fzf
+# (what=file), to the clipboard, with no trailing newline.
 copy_path() {
-    local key path file
-    {
-        read -r key
-        IFS=$'\t' read -r _ path
-    } < <(tracked_projects | fzf --delimiter '\t' --with-nth 1 --expect tab --header 'enter: copy directory, tab: pick file')
-    [ -n "$path" ] || exit 1
-    cd "$path" || exit
-    if [ "$key" = tab ]; then
-        file="$(fd --type file | fzf)"
+    local path file
+    path="$(wormhole project list --output json | jq -r --arg p "$1" '.current[] | select(.project_key == $p) | .path')"
+    if [ -z "$path" ]; then
+        printf 'wormhole is not tracking %s, so its path is unknown. Press a key.' "$1" >&2
+        read -rsn1
+        exit 1
+    fi
+    if [ "$2" = file ]; then
+        file="$(cd "$path" && fd --type file | fzf)"
         [ -n "$file" ] || exit 1
-        path="$PWD/$file"
-    else
-        path="$PWD"
+        path="$path/$file"
     fi
     printf %s "$path" | pbcopy
 }
@@ -67,13 +71,6 @@ projects() {
     wormhole project list --output json |
         jq -r '(.current | .[1:] + .[:1] | .[].project_key), .available[]' |
         awk '!seen[$0]++'
-}
-
-# `<project>\t<path>` for each project wormhole is tracking, in the order that
-# `projects` lists them.
-tracked_projects() {
-    wormhole project list --output json |
-        jq -r '.current | .[1:] + .[:1] | .[] | "\(.project_key)\t\(.path)"'
 }
 
 # `<project>\t<path relative to project>\t<absolute path>` for each existing
