@@ -84,7 +84,28 @@ function M.fullPopup(command, keepFocus)
     M.popup({ "display-popup", "-d", "#{pane_current_path}", "-E", "-w", "100%", "-h", "100%", "-b", "rounded", "-T", "", command }, keepFocus)
 end
 
+local function isRexActive()
+    local status, body = hs.http.get("http://localhost:7117/terminal")
+    return status == 200 and body and body:match("^%s*(.-)%s*$") == "rex"
+end
+
+local function rexBin()
+    local path = hs.execute(
+        'command -v rex || ls -d "$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/"*/"Rex Server.app/Contents/MacOS/rex" 2>/dev/null | sort -V | tail -n 1',
+        true
+    ):gsub("%s+$", "")
+    return path ~= "" and path or nil
+end
+
 local function shellPopup()
+    if isRexActive() then
+        local rex = rexBin()
+        if rex then
+            hs.application.launchOrFocus("/Applications/Rex.app")
+            M.run(rex, { "do", "pane.new_floating" })
+            return
+        end
+    end
     M.fullPopup("zsh")
 end
 
