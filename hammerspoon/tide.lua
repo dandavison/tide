@@ -90,11 +90,27 @@ local function isRexActive()
 end
 
 local function rexBin()
-    local path = hs.execute(
-        'command -v rex || ls -d "$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/"*/"Rex Server.app/Contents/MacOS/rex" 2>/dev/null | sort -V | tail -n 1',
-        true
-    ):gsub("%s+$", "")
-    return path ~= "" and path or nil
+    local home = os.getenv("HOME") or ""
+    for _, p in ipairs({ home .. "/bin/rex", "/opt/homebrew/bin/rex", "/usr/local/bin/rex" }) do
+        if hs.fs.attributes(p, "mode") == "file" then
+            return p
+        end
+    end
+    local versionsDir = home .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions"
+    local bestVer, bestPath = -1, nil
+    local iter, dirObj = hs.fs.dir(versionsDir)
+    if iter then
+        for entry in iter, dirObj do
+            local ver = tonumber(entry)
+            if ver and ver > bestVer then
+                local candidate = versionsDir .. "/" .. entry .. "/Rex Server.app/Contents/MacOS/rex"
+                if hs.fs.attributes(candidate, "mode") == "file" then
+                    bestVer, bestPath = ver, candidate
+                end
+            end
+        end
+    end
+    return bestPath
 end
 
 local function shellPopup()
